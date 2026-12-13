@@ -15,46 +15,48 @@ const gcdN = (xs) => xs.reduce(gcd);
 const lcmN = (xs) => xs.reduce(lcm);
 
 // ---- 問題生成 ----
-// 共通因数 g と、掛ける数 m を選んで「答えが意味のある」問題を作る
-function makeNums(level) {
-  for (let t = 0; t < 500; t++) {
+// レベルごとの範囲。big = たまに出す大きい数（確率 bigRate）
+const SPEC = {
+  easy:     { n: [2],       min: 2,  max: 30, cap: 120 },
+  normal:   { n: [2],       min: 3,  max: 80, cap: 400 },
+  hard:     { n: [2, 2, 3], min: 6,  max: 99, cap: 2500,  bigRate: 0.1, bigMax: 200, bigCap: 5000 },
+  hardcore: { n: [3],       min: 10, max: 99, cap: 6000,  bigRate: 0.1, bigMax: 300, bigCap: 20000 },
+};
+// 「共通の約数が1だけ」（互いに素）の問題を出す割合
+const COPRIME_RATE = { gcd: 0.015, lcm: 0.25 };
+
+function makeNums(level, kind) {
+  const sp = SPEC[level];
+  const big = Math.random() < (sp.bigRate || 0);
+  const max = big ? sp.bigMax : sp.max, cap = big ? sp.bigCap : sp.cap;
+  const coprime = Math.random() < COPRIME_RATE[kind];
+  const n = pick(sp.n);
+  for (let t = 0; t < 2000; t++) {
     let xs;
-    if (level === "easy") {
-      const g = rnd(1, 5);
-      xs = [g * rnd(1, 6), g * rnd(1, 6)];
-      if (Math.max(...xs) > 30) continue;
-    } else if (level === "normal") {
-      const g = rnd(2, 12);
-      xs = [g * rnd(2, 8), g * rnd(2, 8)];
-      if (Math.max(...xs) > 80) continue;
-    } else if (level === "hard") {
-      if (Math.random() < 0.6) {
-        const g = rnd(3, 30);
-        xs = [g * rnd(2, 12), g * rnd(2, 12)];
-        if (Math.max(...xs) > 200) continue;
-      } else {
-        const g = rnd(2, 8);
-        xs = [g * rnd(1, 6), g * rnd(1, 6), g * rnd(1, 6)];
-        if (Math.max(...xs) > 60) continue;
-      }
+    if (coprime) {
+      xs = Array.from({ length: n }, () => rnd(sp.min, max));
+      if (gcdN(xs) !== 1) continue;
     } else {
-      const g = rnd(2, 15);
-      xs = [g * rnd(2, 12), g * rnd(2, 12), g * rnd(2, 12)];
-      if (Math.max(...xs) > 180) continue;
+      const g = rnd(2, Math.floor(max / 2));
+      const top = Math.floor(max / g);
+      xs = Array.from({ length: n }, () => g * rnd(1, top));
+      if (Math.min(...xs) < sp.min) continue;
     }
-    if (new Set(xs).size !== xs.length) continue; // 同じ数は出さない
-    const L = lcmN(xs);
-    const cap = { easy: 60, normal: 300, hard: 1200, hardcore: 5000 }[level];
-    if (L > cap) continue;
+    if (xs.includes(1)) continue;                     // 1は出さない
+    if (new Set(xs).size !== xs.length) continue;     // 同じ数は並べない
+    if (lcmN(xs) > cap) continue;
     return xs.sort((a, b) => a - b);
   }
-  return [6, 8];
+  return kind === "lcm" ? [7, 17] : [12, 18];
 }
 
-function makeQuestion(level, kind) {
-  const nums = makeNums(level);
-  const type = kind === "mix" ? pick(["gcd", "lcm"]) : kind;
-  return { nums, type, answer: type === "gcd" ? gcdN(nums) : lcmN(nums) };
+function makeQuestion(level, kind, prevKey) {
+  let nums;
+  for (let t = 0; t < 50; t++) {                      // 直前と同じ問題は出さない
+    nums = makeNums(level, kind);
+    if (nums.join() !== prevKey) break;
+  }
+  return { nums, type: kind, key: nums.join(), answer: kind === "gcd" ? gcdN(nums) : lcmN(nums) };
 }
 
 // ---- 画面 ----
@@ -80,7 +82,7 @@ function start(level) {
 }
 
 function nextQ() {
-  game.q = makeQuestion(game.level, game.kind);
+  game.q = makeQuestion(game.level, game.kind, game.q && game.q.key);
   game.input = "";
   $("qNums").innerHTML = game.q.nums.join("<i>と</i>");
   $("qType").textContent = game.q.type === "gcd" ? "の 最大公約数 は？" : "の 最小公倍数 は？";
