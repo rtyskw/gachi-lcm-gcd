@@ -18,7 +18,7 @@ const lcmN = (xs) => xs.reduce(lcm);
 // レベルごとの範囲。big = たまに出す大きい数（確率 bigRate）
 const SPEC = {
   easy:     { n: [2],       min: 2,  max: 30, cap: 120 },
-  normal:   { n: [2],       min: 3,  max: 80, cap: 400 },
+  normal:   { n: [2],       min: 3,  max: 80, cap: 400, lcmCap: 150 },
   hard:     { n: [2, 2, 3], min: 6,  max: 99, cap: 2500,  bigRate: 0.1, bigMax: 200, bigCap: 5000 },
   hardcore: { n: [3],       min: 10, max: 99, cap: 6000,  bigRate: 0.1, bigMax: 300, bigCap: 20000 },
 };
@@ -28,7 +28,8 @@ const COPRIME_RATE = { gcd: 0.015, lcm: 0.25 };
 function makeNums(level, kind) {
   const sp = SPEC[level];
   const big = Math.random() < (sp.bigRate || 0);
-  const max = big ? sp.bigMax : sp.max, cap = big ? sp.bigCap : sp.cap;
+  const max = big ? sp.bigMax : sp.max;
+  const cap = big ? sp.bigCap : (kind === "lcm" && sp.lcmCap) || sp.cap;
   const coprime = Math.random() < COPRIME_RATE[kind];
   const n = pick(sp.n);
   for (let t = 0; t < 2000; t++) {
