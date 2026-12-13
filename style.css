@@ -93,3 +93,7 @@ body.lock main{height:100%}
 .times{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .times button{padding:8px 4px;font-weight:700}
 .times button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.hud{grid-template-columns:auto minmax(0,1fr) auto auto auto}
+.soundBtn{padding:4px 8px;font-size:1.1rem;line-height:1;border-radius:10px}
+#home{position:relative}
+.homeSound{position:absolute;top:20px;right:0}

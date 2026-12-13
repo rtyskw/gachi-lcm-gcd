@@ -62,6 +62,53 @@ function makeQuestion(level, kind, prevKey) {
   return { nums, type: kind, key: nums.join(), answer: kind === "gcd" ? gcdN(nums) : lcmN(nums) };
 }
 
+// ---- 音（Web Audioで合成。音声ファイルなし） ----
+const SOUND_KEY = "gls-sound";
+const Sound = {
+  on: (() => { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch { return true; } })(),
+  ctx: null,
+  unlock() { // ボタンを押したタイミングで呼ぶ（iPhoneは操作なしに音を出せない）
+    try {
+      if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === "suspended") this.ctx.resume();
+    } catch {}
+  },
+  tone(freq, dur, { type = "sine", vol = 0.25, at = 0, slide = 0 } = {}) {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime + at;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  correct() { this.tone(880, 0.12, { type: "triangle" }); this.tone(1320, 0.18, { type: "triangle", at: 0.08 }); },
+  wrong()   { this.tone(180, 0.35, { type: "square", vol: 0.12, slide: 0.7 }); },
+  tick()    { this.tone(1000, 0.03, { type: "square", vol: 0.05 }); },          // ふだんのチクタク
+  hurry()   { this.tone(1500, 0.05, { type: "square", vol: 0.09 }); },          // 残り10秒
+  alarm()   { this.tone(2000, 0.06, { type: "square", vol: 0.12 }); },          // 残り5秒（0.5秒ごと）
+  start()   { [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, { type: "triangle", at: i * 0.09 })); },
+  end()     { this.tone(784, 0.5, { type: "sawtooth", vol: 0.12 }); this.tone(523, 0.7, { type: "sawtooth", vol: 0.12, at: 0.2 }); },
+};
+function renderSound() {
+  document.querySelectorAll(".soundBtn").forEach((b) => {
+    b.textContent = Sound.on ? "🔊" : "🔇";
+    b.setAttribute("aria-label", Sound.on ? "音を消す" : "音を出す");
+  });
+}
+document.querySelectorAll(".soundBtn").forEach((b) => b.addEventListener("click", () => {
+  Sound.on = !Sound.on;
+  try { localStorage.setItem(SOUND_KEY, Sound.on ? "on" : "off"); } catch {}
+  Sound.unlock();
+  renderSound();
+  if (Sound.on) Sound.correct();
+}));
+renderSound();
+
 // ---- 画面 ----
 const screens = ["home", "play", "result", "rank"];
 function show(id) {
@@ -74,9 +121,10 @@ function show(id) {
 let game = null;
 
 function start(level) {
+  Sound.unlock();
   game = {
     level, kind, sec, score: 0, misses: [], input: "",
-    endAt: performance.now() + sec * 1000, q: null, lock: false, timer: null, paused: false, left: 0,
+    endAt: performance.now() + sec * 1000, q: null, lock: false, timer: null, paused: false, left: 0, beat: null,
   };
   $("hudLevel").textContent = `${LEVELS[level]}・${timeLabel(sec)}`;
   $("hudScore").textContent = "0";
@@ -84,7 +132,8 @@ function start(level) {
   $("feedback").className = "feedback";
   show("play");
   nextQ();
-  game.timer = setInterval(tick, 100);
+  Sound.start();
+  game.timer = setInterval(tick, 50);
   tick();
 }
 
@@ -106,7 +155,13 @@ function tick() {
   const bar = $("bar");
   bar.style.width = (left / game.sec) * 100 + "%";
   bar.classList.toggle("low", left < 5);
-  if (left <= 0) finish();
+  if (left <= 0) { Sound.end(); return finish(); }
+  // 時計の音：ふだんは1秒ごと、残り10秒で高い音、残り5秒で0.5秒ごとの警告音
+  const beat = left <= 5 ? Math.ceil(left * 2) / 2 : Math.ceil(left);
+  if (game.beat !== null && beat !== game.beat) {
+    if (left <= 5) Sound.alarm(); else if (left <= 10) Sound.hurry(); else Sound.tick();
+  }
+  game.beat = beat;
 }
 
 function submit() {
@@ -116,10 +171,12 @@ function submit() {
   if (v === game.q.answer) {
     game.score++;
     $("hudScore").textContent = game.score;
+    Sound.correct();
     fb.textContent = "○ せいかい";
     fb.className = "feedback good";
     nextQ();
   } else {
+    Sound.wrong();
     game.misses.push({ ...game.q, given: v });
     fb.textContent = `✕ こたえは ${game.q.answer}`;
     fb.className = "feedback bad";
@@ -159,6 +216,7 @@ $("quit").onclick = () => {
 };
 $("quitNo").onclick = () => {
   if (!game) return;
+  Sound.unlock();
   game.endAt = performance.now() + game.left;
   game.paused = false;
   $("confirm").hidden = true;
