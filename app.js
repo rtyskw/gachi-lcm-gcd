@@ -62,7 +62,11 @@ function makeQuestion(level, kind, prevKey) {
 
 // ---- 画面 ----
 const screens = ["home", "play", "result", "rank"];
-function show(id) { screens.forEach((s) => ($(s).hidden = s !== id)); }
+function show(id) {
+  screens.forEach((s) => ($(s).hidden = s !== id));
+  document.body.classList.toggle("lock", id === "home" || id === "play");
+  window.scrollTo(0, 0);
+}
 
 // ---- ゲーム ----
 let game = null;
@@ -240,6 +244,7 @@ function setKind(k) {
 }
 $("modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setKind(b.dataset.kind); });
 setKind(kind);
+show("home");
 
 // iOS Safari でダブルタップ・ピンチの拡大を止める
 document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });

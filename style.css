@@ -79,3 +79,14 @@ button:active{transform:scale(.98)}
 /* ダブルタップでの拡大を止める（⌫の連打で拡大しないように） */
 html,body,button{touch-action:manipulation}
 .pad,.pad button{-webkit-user-select:none;user-select:none}
+/* スクロール止め：ホームとプレイ中は画面を固定（ランキング・結果は長くなるのでスクロール可） */
+html,body{overscroll-behavior:none}
+body.lock{position:fixed;inset:0;overflow:hidden}
+body.lock main{height:100%}
+#play{min-height:0;height:100%;padding-block:12px}
+#play .q{padding:16px 12px}
+@media (max-height:700px){
+  #play{gap:8px}
+  .pad button{padding:10px 0;font-size:1.4rem}
+  .answer{font-size:2rem;min-height:2.6rem}
+}
