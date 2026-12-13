@@ -1,7 +1,10 @@
 "use strict";
 const TIME_LIMIT = 30;
 const LEVELS = { easy: "かんたん", normal: "ノーマル", hard: "ハード", hardcore: "ハードコア" };
-const RANK_KEY = "gls-rank-v1", NAME_KEY = "gls-name";
+const KINDS = { gcd: "最大公約数", lcm: "最小公倍数" };
+const RANK_KEY = "gls-rank-v2", NAME_KEY = "gls-name", KIND_KEY = "gls-kind";
+const rankKey = (kind, level) => kind + ":" + level;
+let kind = (() => { try { return localStorage.getItem(KIND_KEY) === "lcm" ? "lcm" : "gcd"; } catch { return "gcd"; } })();
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -63,8 +66,8 @@ let game = null;
 
 function start(level) {
   game = {
-    level, kind: $("kind").value, score: 0, misses: [], input: "",
-    endAt: performance.now() + TIME_LIMIT * 1000, q: null, lock: false, timer: null,
+    level, kind, score: 0, misses: [], input: "",
+    endAt: performance.now() + TIME_LIMIT * 1000, q: null, lock: false, timer: null, paused: false, left: 0,
   };
   $("hudLevel").textContent = LEVELS[level];
   $("hudScore").textContent = "0";
@@ -88,6 +91,7 @@ function nextQ() {
 function renderInput() { $("answer").textContent = game.input || " "; }
 
 function tick() {
+  if (!game || game.paused) return;
   const left = Math.max(0, (game.endAt - performance.now()) / 1000);
   $("hudTime").textContent = left.toFixed(1);
   const bar = $("bar");
@@ -97,7 +101,7 @@ function tick() {
 }
 
 function submit() {
-  if (!game || game.lock || !game.input) return;
+  if (!game || game.lock || game.paused || !game.input) return;
   const v = parseInt(game.input, 10);
   const fb = $("feedback");
   if (v === game.q.answer) {
@@ -118,7 +122,7 @@ function submit() {
 }
 
 function press(k) {
-  if (!game || game.lock) return;
+  if (!game || game.lock || game.paused) return;
   if (k === "del") game.input = game.input.slice(0, -1);
   else if (k === "ok") return submit();
   else if (game.input.length < 6) game.input = (game.input + k).replace(/^0+(?=\d)/, "");
@@ -130,11 +134,32 @@ $("pad").addEventListener("click", (e) => {
   if (b) press(b.dataset.k || b.textContent);
 });
 document.addEventListener("keydown", (e) => {
-  if ($("play").hidden) return;
+  if ($("play").hidden || !$("confirm").hidden) return;
   if (/^\d$/.test(e.key)) press(e.key);
   else if (e.key === "Backspace") press("del");
   else if (e.key === "Enter") press("ok");
 });
+
+// ---- やめる（確認中はタイマーを止める） ----
+$("quit").onclick = () => {
+  if (!game || game.paused) return;
+  game.paused = true;
+  game.left = game.endAt - performance.now();
+  $("confirm").hidden = false;
+  $("quitNo").focus();
+};
+$("quitNo").onclick = () => {
+  if (!game) return;
+  game.endAt = performance.now() + game.left;
+  game.paused = false;
+  $("confirm").hidden = true;
+};
+$("quitYes").onclick = () => {
+  if (game) clearInterval(game.timer);
+  game = null;
+  $("confirm").hidden = true;
+  show("home");
+};
 
 let last = null;
 function finish() {
@@ -143,8 +168,8 @@ function finish() {
   const misses = game.misses;
   game = null;
   $("resScore").textContent = last.score;
-  $("resDetail").textContent = `${LEVELS[last.level]}・まちがい ${last.miss}`;
-  const best = (loadRank()[last.level] || [])[0];
+  $("resDetail").textContent = `${KINDS[last.kind]}・${LEVELS[last.level]}・まちがい ${last.miss}`;
+  const best = (loadRank()[rankKey(last.kind, last.level)] || [])[0];
   $("resBest").textContent = !best ? "はじめての記録！" : last.score > best.score ? `🎉 1位を更新！（これまで ${best.score}問）` : `1位は ${best.name} の ${best.score}問`;
   $("misses").innerHTML = misses.length
     ? "まちがえた問題:<br>" + misses.map((m) =>
@@ -167,27 +192,29 @@ $("nameForm").addEventListener("submit", (e) => {
   const name = $("name").value.trim() || "ななし";
   try { localStorage.setItem(NAME_KEY, name); } catch {}
   const r = loadRank();
-  const list = r[last.level] || [];
-  const entry = { name, score: last.score, miss: last.miss, kind: last.kind, at: new Date().toISOString(), id: Math.random().toString(36).slice(2) };
+  const key = rankKey(last.kind, last.level);
+  const list = r[key] || [];
+  const entry = { name, score: last.score, miss: last.miss, at: new Date().toISOString(), id: Math.random().toString(36).slice(2) };
   list.push(entry);
   list.sort((a, b) => b.score - a.score || a.miss - b.miss || a.at.localeCompare(b.at));
-  r[last.level] = list.slice(0, 20);
+  r[key] = list.slice(0, 20);
   saveRank(r);
   last.saved = true;
-  openRank(last.level, entry.id);
+  openRank(last.level, entry.id, last.kind);
 });
 
-let rankLevel = "easy";
-function openRank(level, highlightId) {
+let rankLevel = "easy", rankKind = kind;
+function openRank(level, highlightId, k) {
   rankLevel = level || rankLevel;
+  rankKind = k || rankKind;
   [...$("rankTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === rankLevel)));
-  const list = loadRank()[rankLevel] || [];
-  const kindLabel = { mix: "まぜる", gcd: "公約数", lcm: "公倍数" };
+  [...$("rankModes").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === rankKind)));
+  const list = loadRank()[rankKey(rankKind, rankLevel)] || [];
   $("rankList").innerHTML = list.length
     ? list.map((x, i) => {
         const d = new Date(x.at);
         return `<li class="${x.id === highlightId ? "me" : ""}"><span>${i + 1}</span><span>${esc(x.name)}</span><span class="s">${x.score}問</span>
-          <span class="d">${d.getMonth() + 1}/${d.getDate()}・まちがい${x.miss}・${kindLabel[x.kind] || ""}</span></li>`;
+          <span class="d">${d.getMonth() + 1}/${d.getDate()}・まちがい${x.miss}</span></li>`;
       }).join("")
     : "<li><span></span><span>まだ記録がありません</span></li>";
   show("rank");
@@ -198,9 +225,18 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">
 $("levels").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) start(b.dataset.level); });
 $("again").onclick = () => start(last.level);
 $("toHome").onclick = () => show("home");
-$("openRank").onclick = () => openRank();
+$("openRank").onclick = () => openRank(null, null, kind);
 $("rankBack").onclick = () => show("home");
 $("rankTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openRank(b.dataset.level); });
+
+$("rankModes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openRank(null, null, b.dataset.kind); });
+function setKind(k) {
+  kind = k;
+  try { localStorage.setItem(KIND_KEY, k); } catch {}
+  [...$("modes").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === k)));
+}
+$("modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setKind(b.dataset.kind); });
+setKind(kind);
 
 // ---- PWA ----
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

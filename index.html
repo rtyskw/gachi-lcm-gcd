@@ -18,26 +18,23 @@
   <section id="home" class="screen">
     <h1>ガチ<br><span>最小公倍数・最大公約数</span></h1>
     <p class="lead">30秒で何問とけるか。</p>
+    <div class="modes" id="modes">
+      <button data-kind="gcd" aria-pressed="true">最大公約数</button>
+      <button data-kind="lcm" aria-pressed="false">最小公倍数</button>
+    </div>
     <div class="levels" id="levels">
       <button data-level="easy"><b>かんたん</b><small>2つの数・30まで</small></button>
       <button data-level="normal"><b>ノーマル</b><small>2つの数・80まで</small></button>
       <button data-level="hard"><b>ハード</b><small>2〜3つの数・200まで</small></button>
       <button data-level="hardcore"><b>ハードコア</b><small>3つの数・大きな数</small></button>
     </div>
-    <label class="kind">
-      出題:
-      <select id="kind">
-        <option value="mix">まぜる</option>
-        <option value="gcd">最大公約数だけ</option>
-        <option value="lcm">最小公倍数だけ</option>
-      </select>
-    </label>
     <button class="link" id="openRank">ランキングを見る</button>
   </section>
 
   <!-- プレイ -->
   <section id="play" class="screen" hidden>
     <div class="hud">
+      <button id="quit" class="quit" type="button">やめる</button>
       <span id="hudLevel"></span>
       <span>せいかい <b id="hudScore">0</b></span>
       <span id="hudTime">30.0</span>
@@ -54,6 +51,16 @@
       <button>4</button><button>5</button><button>6</button>
       <button>1</button><button>2</button><button>3</button>
       <button data-k="del">⌫</button><button>0</button><button data-k="ok" class="ok">OK</button>
+    </div>
+    <div class="overlay" id="confirm" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <p id="confirmTitle"><b>ゲームをやめますか？</b></p>
+        <p class="note">タイマーは止まっています。やめると記録は残りません。</p>
+        <div class="row">
+          <button id="quitNo" class="primary" type="button">つづける</button>
+          <button id="quitYes" type="button">やめる</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -77,6 +84,10 @@
   <!-- ランキング -->
   <section id="rank" class="screen" hidden>
     <h2>ランキング</h2>
+    <div class="modes" id="rankModes">
+      <button data-kind="gcd">最大公約数</button>
+      <button data-kind="lcm">最小公倍数</button>
+    </div>
     <div class="tabs" id="rankTabs">
       <button data-level="easy">かんたん</button>
       <button data-level="normal">ノーマル</button>
