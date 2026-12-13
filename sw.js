@@ -1,5 +1,5 @@
 // ファイルを変えたら VERSION を上げる（古いキャッシュが消える）
-const VERSION = "v7";
+const VERSION = "v8";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {

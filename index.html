@@ -17,10 +17,15 @@
   <!-- ホーム -->
   <section id="home" class="screen">
     <h1>ガチ<br><span>最小公倍数・最大公約数</span></h1>
-    <p class="lead">30秒で何問とけるか。</p>
+    <p class="lead">時間内に何問とけるか。</p>
     <div class="modes" id="modes">
       <button data-kind="gcd" aria-pressed="true">最大公約数</button>
       <button data-kind="lcm" aria-pressed="false">最小公倍数</button>
+    </div>
+    <div class="times" id="times">
+      <button data-sec="30">30秒</button>
+      <button data-sec="60" aria-pressed="true">1分</button>
+      <button data-sec="90">90秒</button>
     </div>
     <div class="levels" id="levels">
       <button data-level="easy"><b>かんたん</b><small>2つの数・30まで</small></button>
@@ -87,6 +92,11 @@
     <div class="modes" id="rankModes">
       <button data-kind="gcd">最大公約数</button>
       <button data-kind="lcm">最小公倍数</button>
+    </div>
+    <div class="times" id="rankTimes">
+      <button data-sec="30">30秒</button>
+      <button data-sec="60">1分</button>
+      <button data-sec="90">90秒</button>
     </div>
     <div class="tabs" id="rankTabs">
       <button data-level="easy">かんたん</button>

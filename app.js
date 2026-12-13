@@ -1,9 +1,11 @@
 "use strict";
-const TIME_LIMIT = 30;
+const TIMES = [30, 60, 90], DEFAULT_TIME = 60;
 const LEVELS = { easy: "かんたん", normal: "ノーマル", hard: "ハード", hardcore: "ハードコア" };
 const KINDS = { gcd: "最大公約数", lcm: "最小公倍数" };
-const RANK_KEY = "gls-rank-v2", NAME_KEY = "gls-name", KIND_KEY = "gls-kind";
-const rankKey = (kind, level) => kind + ":" + level;
+const RANK_KEY = "gls-rank-v2", NAME_KEY = "gls-name", KIND_KEY = "gls-kind", TIME_KEY = "gls-time";
+const rankKey = (kind, level, sec) => kind + ":" + level + ":" + sec;
+const timeLabel = (sec) => (sec === 60 ? "1分" : sec + "秒");
+let sec = (() => { try { const v = +localStorage.getItem(TIME_KEY); return TIMES.includes(v) ? v : DEFAULT_TIME; } catch { return DEFAULT_TIME; } })();
 let kind = (() => { try { return localStorage.getItem(KIND_KEY) === "lcm" ? "lcm" : "gcd"; } catch { return "gcd"; } })();
 
 const $ = (id) => document.getElementById(id);
@@ -73,10 +75,10 @@ let game = null;
 
 function start(level) {
   game = {
-    level, kind, score: 0, misses: [], input: "",
-    endAt: performance.now() + TIME_LIMIT * 1000, q: null, lock: false, timer: null, paused: false, left: 0,
+    level, kind, sec, score: 0, misses: [], input: "",
+    endAt: performance.now() + sec * 1000, q: null, lock: false, timer: null, paused: false, left: 0,
   };
-  $("hudLevel").textContent = LEVELS[level];
+  $("hudLevel").textContent = `${LEVELS[level]}・${timeLabel(sec)}`;
   $("hudScore").textContent = "0";
   $("feedback").textContent = " ";
   $("feedback").className = "feedback";
@@ -102,7 +104,7 @@ function tick() {
   const left = Math.max(0, (game.endAt - performance.now()) / 1000);
   $("hudTime").textContent = left.toFixed(1);
   const bar = $("bar");
-  bar.style.width = (left / TIME_LIMIT) * 100 + "%";
+  bar.style.width = (left / game.sec) * 100 + "%";
   bar.classList.toggle("low", left < 5);
   if (left <= 0) finish();
 }
@@ -171,12 +173,12 @@ $("quitYes").onclick = () => {
 let last = null;
 function finish() {
   clearInterval(game.timer);
-  last = { level: game.level, kind: game.kind, score: game.score, miss: game.misses.length, saved: false };
+  last = { level: game.level, kind: game.kind, sec: game.sec, score: game.score, miss: game.misses.length, saved: false };
   const misses = game.misses;
   game = null;
   $("resScore").textContent = last.score;
-  $("resDetail").textContent = `${KINDS[last.kind]}・${LEVELS[last.level]}・まちがい ${last.miss}`;
-  const best = (loadRank()[rankKey(last.kind, last.level)] || [])[0];
+  $("resDetail").textContent = `${KINDS[last.kind]}・${LEVELS[last.level]}・${timeLabel(last.sec)}・まちがい ${last.miss}`;
+  const best = (loadRank()[rankKey(last.kind, last.level, last.sec)] || [])[0];
   $("resBest").textContent = !best ? "はじめての記録！" : last.score > best.score ? `🎉 1位を更新！（これまで ${best.score}問）` : `1位は ${best.name} の ${best.score}問`;
   $("misses").innerHTML = misses.length
     ? "まちがえた問題:<br>" + misses.map((m) =>
@@ -199,7 +201,7 @@ $("nameForm").addEventListener("submit", (e) => {
   const name = $("name").value.trim() || "ななし";
   try { localStorage.setItem(NAME_KEY, name); } catch {}
   const r = loadRank();
-  const key = rankKey(last.kind, last.level);
+  const key = rankKey(last.kind, last.level, last.sec);
   const list = r[key] || [];
   const entry = { name, score: last.score, miss: last.miss, at: new Date().toISOString(), id: Math.random().toString(36).slice(2) };
   list.push(entry);
@@ -207,16 +209,18 @@ $("nameForm").addEventListener("submit", (e) => {
   r[key] = list.slice(0, 20);
   saveRank(r);
   last.saved = true;
-  openRank(last.level, entry.id, last.kind);
+  openRank(last.level, entry.id, last.kind, last.sec);
 });
 
-let rankLevel = "easy", rankKind = kind;
-function openRank(level, highlightId, k) {
+let rankLevel = "easy", rankKind = kind, rankSec = sec;
+function openRank(level, highlightId, k, t) {
   rankLevel = level || rankLevel;
   rankKind = k || rankKind;
+  rankSec = t || rankSec;
+  [...$("rankTimes").children].forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.sec === rankSec)));
   [...$("rankTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === rankLevel)));
   [...$("rankModes").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === rankKind)));
-  const list = loadRank()[rankKey(rankKind, rankLevel)] || [];
+  const list = loadRank()[rankKey(rankKind, rankLevel, rankSec)] || [];
   $("rankList").innerHTML = list.length
     ? list.map((x, i) => {
         const d = new Date(x.at);
@@ -230,9 +234,9 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">
 
 // ---- ボタン ----
 $("levels").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) start(b.dataset.level); });
-$("again").onclick = () => start(last.level);
+$("again").onclick = () => { setTime(last.sec); start(last.level); };
 $("toHome").onclick = () => show("home");
-$("openRank").onclick = () => openRank(null, null, kind);
+$("openRank").onclick = () => openRank(null, null, kind, sec);
 $("rankBack").onclick = () => show("home");
 $("rankTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openRank(b.dataset.level); });
 
@@ -244,6 +248,21 @@ function setKind(k) {
 }
 $("modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setKind(b.dataset.kind); });
 setKind(kind);
+function setTime(t) {
+  sec = t;
+  try { localStorage.setItem(TIME_KEY, String(t)); } catch {}
+  [...$("times").children].forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.sec === t)));
+}
+$("times").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setTime(+b.dataset.sec); });
+$("rankTimes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openRank(null, null, null, +b.dataset.sec); });
+setTime(sec);
+
+// 旧ランキング（時間の区別なし＝30秒）を「30秒」に引き継ぐ
+(() => {
+  const r = loadRank(); let changed = false;
+  for (const k of Object.keys(r)) if (k.split(":").length === 2) { r[k + ":30"] = r[k]; delete r[k]; changed = true; }
+  if (changed) saveRank(r);
+})();
 show("home");
 
 // iOS Safari でダブルタップ・ピンチの拡大を止める

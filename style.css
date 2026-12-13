@@ -90,3 +90,6 @@ body.lock main{height:100%}
   .pad button{padding:10px 0;font-size:1.4rem}
   .answer{font-size:2rem;min-height:2.6rem}
 }
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.times button{padding:8px 4px;font-weight:700}
+.times button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
