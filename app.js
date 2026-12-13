@@ -26,6 +26,9 @@ const SPEC = {
 };
 // 「共通の約数が1だけ」（互いに素）の問題を出す割合
 const COPRIME_RATE = { gcd: 0.015, lcm: 0.25 };
+// 「28と56」のように一番小さい数が他を割り切る問題（答え＝小さい数／大きい数）の割合
+const DIVIDES_RATE = 0.05;
+const dividesAll = (xs) => xs.every((x) => x % xs[0] === 0);
 
 function makeNums(level, kind) {
   const sp = SPEC[level];
@@ -33,6 +36,7 @@ function makeNums(level, kind) {
   const max = big ? sp.bigMax : sp.max;
   const cap = big ? sp.bigCap : (kind === "lcm" && sp.lcmCap) || sp.cap;
   const coprime = Math.random() < COPRIME_RATE[kind];
+  const divides = !coprime && Math.random() < DIVIDES_RATE;
   const n = pick(sp.n);
   for (let t = 0; t < 2000; t++) {
     let xs;
@@ -48,7 +52,9 @@ function makeNums(level, kind) {
     if (xs.includes(1)) continue;                     // 1は出さない
     if (new Set(xs).size !== xs.length) continue;     // 同じ数は並べない
     if (lcmN(xs) > cap) continue;
-    return xs.sort((a, b) => a - b);
+    xs.sort((a, b) => a - b);
+    if (dividesAll(xs) !== divides) continue;
+    return xs;
   }
   return kind === "lcm" ? [7, 17] : [12, 18];
 }
