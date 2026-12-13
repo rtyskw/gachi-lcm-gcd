@@ -2,7 +2,7 @@
 const TIMES = [30, 60, 90], DEFAULT_TIME = 60;
 const LEVELS = { easy: "かんたん", normal: "ノーマル", hard: "ハード", hardcore: "ハードコア" };
 const KINDS = { gcd: "最大公約数", lcm: "最小公倍数" };
-const RANK_KEY = "gls-rank-v2", NAME_KEY = "gls-name", KIND_KEY = "gls-kind", TIME_KEY = "gls-time";
+const RANK_KEY = "gls-rank-v2", KIND_KEY = "gls-kind", TIME_KEY = "gls-time";
 const rankKey = (kind, level, sec) => kind + ":" + level + ":" + sec;
 const timeLabel = (sec) => (sec === 60 ? "1分" : sec + "秒");
 let sec = (() => { try { const v = +localStorage.getItem(TIME_KEY); return TIMES.includes(v) ? v : DEFAULT_TIME; } catch { return DEFAULT_TIME; } })();
@@ -242,14 +242,19 @@ function finish() {
   game = null;
   $("resScore").textContent = last.score;
   $("resDetail").textContent = `${KINDS[last.kind]}・${LEVELS[last.level]}・${timeLabel(last.sec)}・まちがい ${last.miss}`;
-  const best = (loadRank()[rankKey(last.kind, last.level, last.sec)] || [])[0];
-  $("resBest").textContent = !best ? "はじめての記録！" : last.score > best.score ? `🎉 1位を更新！（これまで ${best.score}問）` : `1位は ${best.name} の ${best.score}問`;
+  // ランキングに自動で登録（0問は登録しない）
+  const before = (loadRank()[rankKey(last.kind, last.level, last.sec)] || [])[0];
+  const rank = last.score > 0 ? saveResult(last) : 0;
+  $("resBest").textContent =
+    last.score === 0 ? "0問なのでランキングには入りません"
+    : !before ? "はじめての記録！ 1位"
+    : rank === 1 && last.score > before.score ? `🎉 1位を更新！（これまで ${before.score}問）`
+    : rank ? `ランキング ${rank}位（1位は ${rank === 1 ? last.score : before.score}問）`
+    : `ランキング圏外（20位まで。1位は ${before.score}問）`;
   $("misses").innerHTML = misses.length
     ? "まちがえた問題:<br>" + misses.map((m) =>
         `${m.nums.join("・")} の${m.type === "gcd" ? "最大公約数" : "最小公倍数"} → <b>${m.answer}</b>（${m.given}）`).join("<br>")
     : "";
-  $("nameForm").hidden = last.score === 0;
-  $("name").value = localStorage.getItem(NAME_KEY) || "";
   show("result");
 }
 
@@ -259,22 +264,19 @@ function loadRank() {
 }
 function saveRank(r) { try { localStorage.setItem(RANK_KEY, JSON.stringify(r)); } catch {} }
 
-$("nameForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  if (!last || last.saved) return;
-  const name = $("name").value.trim() || "ななし";
-  try { localStorage.setItem(NAME_KEY, name); } catch {}
+// 記録して順位を返す（20位に入らなければ 0）
+function saveResult(last) {
   const r = loadRank();
   const key = rankKey(last.kind, last.level, last.sec);
   const list = r[key] || [];
-  const entry = { name, score: last.score, miss: last.miss, at: new Date().toISOString(), id: Math.random().toString(36).slice(2) };
+  const entry = { score: last.score, miss: last.miss, at: new Date().toISOString(), id: Math.random().toString(36).slice(2) };
   list.push(entry);
   list.sort((a, b) => b.score - a.score || a.miss - b.miss || a.at.localeCompare(b.at));
   r[key] = list.slice(0, 20);
   saveRank(r);
-  last.saved = true;
-  openRank(last.level, entry.id, last.kind, last.sec);
-});
+  last.id = entry.id;
+  return r[key].indexOf(entry) + 1;
+}
 
 let rankLevel = "easy", rankKind = kind, rankSec = sec;
 function openRank(level, highlightId, k, t) {
@@ -287,9 +289,9 @@ function openRank(level, highlightId, k, t) {
   const list = loadRank()[rankKey(rankKind, rankLevel, rankSec)] || [];
   $("rankList").innerHTML = list.length
     ? list.map((x, i) => {
-        const d = new Date(x.at);
-        return `<li class="${x.id === highlightId ? "me" : ""}"><span>${i + 1}</span><span>${esc(x.name)}</span><span class="s">${x.score}問</span>
-          <span class="d">${d.getMonth() + 1}/${d.getDate()}・まちがい${x.miss}</span></li>`;
+        const d = new Date(x.at), hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+        return `<li class="${x.id === highlightId ? "me" : ""}"><span>${i + 1}</span><span>${d.getMonth() + 1}/${d.getDate()} ${hm}</span><span class="s">${x.score}問</span>
+          <span class="d">まちがい${x.miss}${x.name ? "・" + esc(x.name) : ""}</span></li>`;
       }).join("")
     : "<li><span></span><span>まだ記録がありません</span></li>";
   show("rank");
@@ -300,6 +302,7 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">
 $("levels").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) start(b.dataset.level); });
 $("again").onclick = () => { setTime(last.sec); start(last.level); };
 $("toHome").onclick = () => show("home");
+$("resRank").onclick = () => openRank(last.level, last.id, last.kind, last.sec);
 $("openRank").onclick = () => openRank(null, null, kind, sec);
 $("rankBack").onclick = () => show("home");
 $("rankTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openRank(b.dataset.level); });
