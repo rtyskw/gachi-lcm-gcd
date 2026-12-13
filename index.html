@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ガチ最小公倍数・最大公約数</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+
+  <!-- ホーム -->
+  <section id="home" class="screen">
+    <h1>ガチ<br><span>最小公倍数・最大公約数</span></h1>
+    <p class="lead">30秒で何問とけるか。</p>
+    <div class="levels" id="levels">
+      <button data-level="easy"><b>かんたん</b><small>2つの数・30まで</small></button>
+      <button data-level="normal"><b>ノーマル</b><small>2つの数・80まで</small></button>
+      <button data-level="hard"><b>ハード</b><small>2〜3つの数・200まで</small></button>
+      <button data-level="hardcore"><b>ハードコア</b><small>3つの数・大きな数</small></button>
+    </div>
+    <label class="kind">
+      出題:
+      <select id="kind">
+        <option value="mix">まぜる</option>
+        <option value="gcd">最大公約数だけ</option>
+        <option value="lcm">最小公倍数だけ</option>
+      </select>
+    </label>
+    <button class="link" id="openRank">ランキングを見る</button>
+  </section>
+
+  <!-- プレイ -->
+  <section id="play" class="screen" hidden>
+    <div class="hud">
+      <span id="hudLevel"></span>
+      <span>せいかい <b id="hudScore">0</b></span>
+      <span id="hudTime">30.0</span>
+    </div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="q">
+      <div class="nums" id="qNums"></div>
+      <div class="qtype" id="qType"></div>
+    </div>
+    <div class="answer" id="answer">&nbsp;</div>
+    <div class="feedback" id="feedback">&nbsp;</div>
+    <div class="pad" id="pad">
+      <button>7</button><button>8</button><button>9</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>1</button><button>2</button><button>3</button>
+      <button data-k="del">⌫</button><button>0</button><button data-k="ok" class="ok">OK</button>
+    </div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="result" class="screen" hidden>
+    <h2>タイムアップ</h2>
+    <div class="big"><span id="resScore">0</span>問</div>
+    <p id="resDetail" class="lead"></p>
+    <p id="resBest" class="best"></p>
+    <form id="nameForm" class="nameForm">
+      <input id="name" maxlength="10" placeholder="なまえ" autocomplete="off" required>
+      <button type="submit">ランキングに登録</button>
+    </form>
+    <div id="misses" class="misses"></div>
+    <div class="row">
+      <button id="again" class="primary">もう一回</button>
+      <button id="toHome">レベル選択へ</button>
+    </div>
+  </section>
+
+  <!-- ランキング -->
+  <section id="rank" class="screen" hidden>
+    <h2>ランキング</h2>
+    <div class="tabs" id="rankTabs">
+      <button data-level="easy">かんたん</button>
+      <button data-level="normal">ノーマル</button>
+      <button data-level="hard">ハード</button>
+      <button data-level="hardcore">ハードコア</button>
+    </div>
+    <ol id="rankList" class="ranklist"></ol>
+    <p class="note">記録はこの端末のブラウザにだけ保存されます。</p>
+    <button id="rankBack">もどる</button>
+  </section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>

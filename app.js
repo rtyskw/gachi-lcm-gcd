@@ -1,0 +1,206 @@
+"use strict";
+const TIME_LIMIT = 30;
+const LEVELS = { easy: "かんたん", normal: "ノーマル", hard: "ハード", hardcore: "ハードコア" };
+const RANK_KEY = "gls-rank-v1", NAME_KEY = "gls-name";
+
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+const lcm = (a, b) => (a / gcd(a, b)) * b;
+const gcdN = (xs) => xs.reduce(gcd);
+const lcmN = (xs) => xs.reduce(lcm);
+
+// ---- 問題生成 ----
+// 共通因数 g と、掛ける数 m を選んで「答えが意味のある」問題を作る
+function makeNums(level) {
+  for (let t = 0; t < 500; t++) {
+    let xs;
+    if (level === "easy") {
+      const g = rnd(1, 5);
+      xs = [g * rnd(1, 6), g * rnd(1, 6)];
+      if (Math.max(...xs) > 30) continue;
+    } else if (level === "normal") {
+      const g = rnd(2, 12);
+      xs = [g * rnd(2, 8), g * rnd(2, 8)];
+      if (Math.max(...xs) > 80) continue;
+    } else if (level === "hard") {
+      if (Math.random() < 0.6) {
+        const g = rnd(3, 30);
+        xs = [g * rnd(2, 12), g * rnd(2, 12)];
+        if (Math.max(...xs) > 200) continue;
+      } else {
+        const g = rnd(2, 8);
+        xs = [g * rnd(1, 6), g * rnd(1, 6), g * rnd(1, 6)];
+        if (Math.max(...xs) > 60) continue;
+      }
+    } else {
+      const g = rnd(2, 15);
+      xs = [g * rnd(2, 12), g * rnd(2, 12), g * rnd(2, 12)];
+      if (Math.max(...xs) > 180) continue;
+    }
+    if (new Set(xs).size !== xs.length) continue; // 同じ数は出さない
+    const L = lcmN(xs);
+    const cap = { easy: 60, normal: 300, hard: 1200, hardcore: 5000 }[level];
+    if (L > cap) continue;
+    return xs.sort((a, b) => a - b);
+  }
+  return [6, 8];
+}
+
+function makeQuestion(level, kind) {
+  const nums = makeNums(level);
+  const type = kind === "mix" ? pick(["gcd", "lcm"]) : kind;
+  return { nums, type, answer: type === "gcd" ? gcdN(nums) : lcmN(nums) };
+}
+
+// ---- 画面 ----
+const screens = ["home", "play", "result", "rank"];
+function show(id) { screens.forEach((s) => ($(s).hidden = s !== id)); }
+
+// ---- ゲーム ----
+let game = null;
+
+function start(level) {
+  game = {
+    level, kind: $("kind").value, score: 0, misses: [], input: "",
+    endAt: performance.now() + TIME_LIMIT * 1000, q: null, lock: false, timer: null,
+  };
+  $("hudLevel").textContent = LEVELS[level];
+  $("hudScore").textContent = "0";
+  $("feedback").textContent = " ";
+  $("feedback").className = "feedback";
+  show("play");
+  nextQ();
+  game.timer = setInterval(tick, 100);
+  tick();
+}
+
+function nextQ() {
+  game.q = makeQuestion(game.level, game.kind);
+  game.input = "";
+  $("qNums").innerHTML = game.q.nums.join("<i>と</i>");
+  $("qType").textContent = game.q.type === "gcd" ? "の 最大公約数 は？" : "の 最小公倍数 は？";
+  $("qType").className = "qtype " + game.q.type;
+  renderInput();
+}
+
+function renderInput() { $("answer").textContent = game.input || " "; }
+
+function tick() {
+  const left = Math.max(0, (game.endAt - performance.now()) / 1000);
+  $("hudTime").textContent = left.toFixed(1);
+  const bar = $("bar");
+  bar.style.width = (left / TIME_LIMIT) * 100 + "%";
+  bar.classList.toggle("low", left < 5);
+  if (left <= 0) finish();
+}
+
+function submit() {
+  if (!game || game.lock || !game.input) return;
+  const v = parseInt(game.input, 10);
+  const fb = $("feedback");
+  if (v === game.q.answer) {
+    game.score++;
+    $("hudScore").textContent = game.score;
+    fb.textContent = "○ せいかい";
+    fb.className = "feedback good";
+    nextQ();
+  } else {
+    game.misses.push({ ...game.q, given: v });
+    fb.textContent = `✕ こたえは ${game.q.answer}`;
+    fb.className = "feedback bad";
+    const a = $("answer");
+    a.classList.remove("shake"); void a.offsetWidth; a.classList.add("shake");
+    game.lock = true; // まちがいは0.8秒止まる（時間は進む）
+    setTimeout(() => { if (game) { game.lock = false; nextQ(); } }, 800);
+  }
+}
+
+function press(k) {
+  if (!game || game.lock) return;
+  if (k === "del") game.input = game.input.slice(0, -1);
+  else if (k === "ok") return submit();
+  else if (game.input.length < 6) game.input = (game.input + k).replace(/^0+(?=\d)/, "");
+  renderInput();
+}
+
+$("pad").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) press(b.dataset.k || b.textContent);
+});
+document.addEventListener("keydown", (e) => {
+  if ($("play").hidden) return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === "Backspace") press("del");
+  else if (e.key === "Enter") press("ok");
+});
+
+let last = null;
+function finish() {
+  clearInterval(game.timer);
+  last = { level: game.level, kind: game.kind, score: game.score, miss: game.misses.length, saved: false };
+  const misses = game.misses;
+  game = null;
+  $("resScore").textContent = last.score;
+  $("resDetail").textContent = `${LEVELS[last.level]}・まちがい ${last.miss}`;
+  const best = (loadRank()[last.level] || [])[0];
+  $("resBest").textContent = !best ? "はじめての記録！" : last.score > best.score ? `🎉 1位を更新！（これまで ${best.score}問）` : `1位は ${best.name} の ${best.score}問`;
+  $("misses").innerHTML = misses.length
+    ? "まちがえた問題:<br>" + misses.map((m) =>
+        `${m.nums.join("・")} の${m.type === "gcd" ? "最大公約数" : "最小公倍数"} → <b>${m.answer}</b>（${m.given}）`).join("<br>")
+    : "";
+  $("nameForm").hidden = last.score === 0;
+  $("name").value = localStorage.getItem(NAME_KEY) || "";
+  show("result");
+}
+
+// ---- ランキング（端末内保存） ----
+function loadRank() {
+  try { return JSON.parse(localStorage.getItem(RANK_KEY)) || {}; } catch { return {}; }
+}
+function saveRank(r) { try { localStorage.setItem(RANK_KEY, JSON.stringify(r)); } catch {} }
+
+$("nameForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!last || last.saved) return;
+  const name = $("name").value.trim() || "ななし";
+  try { localStorage.setItem(NAME_KEY, name); } catch {}
+  const r = loadRank();
+  const list = r[last.level] || [];
+  const entry = { name, score: last.score, miss: last.miss, kind: last.kind, at: new Date().toISOString(), id: Math.random().toString(36).slice(2) };
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score || a.miss - b.miss || a.at.localeCompare(b.at));
+  r[last.level] = list.slice(0, 20);
+  saveRank(r);
+  last.saved = true;
+  openRank(last.level, entry.id);
+});
+
+let rankLevel = "easy";
+function openRank(level, highlightId) {
+  rankLevel = level || rankLevel;
+  [...$("rankTabs").children].forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.level === rankLevel)));
+  const list = loadRank()[rankLevel] || [];
+  const kindLabel = { mix: "まぜる", gcd: "公約数", lcm: "公倍数" };
+  $("rankList").innerHTML = list.length
+    ? list.map((x, i) => {
+        const d = new Date(x.at);
+        return `<li class="${x.id === highlightId ? "me" : ""}"><span>${i + 1}</span><span>${esc(x.name)}</span><span class="s">${x.score}問</span>
+          <span class="d">${d.getMonth() + 1}/${d.getDate()}・まちがい${x.miss}・${kindLabel[x.kind] || ""}</span></li>`;
+      }).join("")
+    : "<li><span></span><span>まだ記録がありません</span></li>";
+  show("rank");
+}
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---- ボタン ----
+$("levels").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) start(b.dataset.level); });
+$("again").onclick = () => start(last.level);
+$("toHome").onclick = () => show("home");
+$("openRank").onclick = () => openRank();
+$("rankBack").onclick = () => show("home");
+$("rankTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) openRank(b.dataset.level); });
+
+// ---- PWA ----
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
