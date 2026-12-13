@@ -76,3 +76,6 @@ button:active{transform:scale(.98)}
 .hud>*{white-space:nowrap}
 #hudLevel{overflow:hidden;text-overflow:ellipsis}
 .quit{white-space:nowrap}
+/* ダブルタップでの拡大を止める（⌫の連打で拡大しないように） */
+html,body,button{touch-action:manipulation}
+.pad,.pad button{-webkit-user-select:none;user-select:none}

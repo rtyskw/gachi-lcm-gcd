@@ -240,5 +240,9 @@ function setKind(k) {
 $("modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setKind(b.dataset.kind); });
 setKind(kind);
 
+// iOS Safari でダブルタップ・ピンチの拡大を止める
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+
 // ---- PWA ----
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
